@@ -1,0 +1,68 @@
+// ĐỌC TỆP: nhận tiêu đề cột của tệp thật, đổi về cột chuẩn cho Data Hub. Dùng chung cho trình duyệt và kiểm thử.
+export const bo = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const trong = v => v == null || /^(\s*|–|-|null|không)$/i.test(String(v).trim());
+const chu = v => trong(v) ? '' : String(v).trim();
+export const so = v => { const m = chu(v).replace(/\s/g, '').match(/^-?\d+(?:[.,]\d+)?/); return m ? Number(m[0].replace(',', '.')) : null };
+export const tien = v => { const s = chu(v).replace(/[^\d,.-]/g, ''); if (!s) return ''; const t = /^\-?\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s.replace(',', '.'); return Number.isFinite(Number(t)) ? String(Number(t)) : 'sai' };
+const hop = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : 'sai' };
+export const ngay = v => {
+  if (trong(v)) return '';
+  if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const s = String(v).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return hop(+m[1], +m[2], +m[3]);
+  if ((m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)/))) return hop(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  if (/^\d{5}(\.\d+)?$/.test(s) && +s > 30000 && +s < 60000) return new Date(Math.round((Math.floor(+s) - 25569) * 864e5)).toISOString().slice(0, 10);
+  return 'sai';
+};
+const shop = v => chu(v).replace(/\.0$/, '').match(/\d{5}/)?.[0] || chu(v);
+const sdt = v => { const s = chu(v).replace(/\.0$/, ''); return s };
+// "Hô hấp (27) + Mũi – Xoang (3)" hoặc "N-Tiêu hóa (mẹ & bé) (1 lần/10 SP)"
+export const nhomCon = v => trong(v) ? [] : String(v).split(/\s\+\s/).map(x => { const m = x.trim().match(/^(.*?)\s*\((\d+)(?:\s*lần[^)]*)?\)$/); return m ? { t: m[1].trim(), l: +m[2] } : { t: x.trim(), l: 1 } }).filter(x => x.t);
+const trangThai = v => { const s = bo(v); if (s.includes('roi long chau')) return { tt_nguon: 'ROI' }; if (s.includes('ngoai kv')) return { tt_nguon: 'NGOAI_KV', noi_mua: 'NGOAI' };
+  if (s.includes('chuyen sang shop')) return { tt_nguon: 'CHUYEN_SHOP', noi_mua: 'KV', shop_moi: s.match(/\d{5}/)?.[0] || '' }; if (s.includes('cham quay lai')) return { tt_nguon: 'CHAM', noi_mua: 'PT' }; if (s.includes('gan bo')) return { tt_nguon: 'GAN_BO', noi_mua: 'PT' }; return {} };
+const tiem = v => { const s = bo(v); return s.startsWith('da tiem') ? 'DA_TIEM' : s.startsWith('dat coc') ? 'DA_COC' : s ? 'KHONG_RO' : '' };
+
+// Bí danh tiêu đề → cột chuẩn cho ba loại tệp dạng dòng
+const COT = {
+  DON_THUOC: { ma_kh: ['ma kh', 'ma khach hang', 'ma khach'], ma_shop: ['ma shop', 'shop', 'ma shop pt'], ho_ten: ['ten kh', 'ho ten', 'ten khach hang', 'ho ten kh'], sdt: ['sdt', 'so dien thoai', 'dien thoai'], ngay_sinh: ['ngay sinh'], gioi_tinh: ['gioi tinh'], ma_don: ['ma don', 'ma don hang', 'so hoa don'], ngay: ['ngay mua', 'ngay', 'ngay ban', 'ngay hoan tat'], san_pham: ['san pham', 'ten sp', 'ten san pham', 'thuoc'], nhom: ['nhom', 'nhom khach', 'nhom hang'], nhom_con: ['nhom con', 'nhom benh', 'nganh hang'], so_luong: ['so luong', 'sl'], so_ngay: ['so ngay dung', 'so ngay'], gia_tri: ['gia tri don', 'gia tri', 'thanh tien', 'doanh thu'] },
+  NHIP_THUOC: { ma_kh: ['ma kh', 'ma khach hang'], ma_shop: ['ma shop', 'shop'], ho_ten: ['ten kh', 'ho ten'], sdt: ['sdt', 'so dien thoai'], nhom_benh: ['nhom benh'], so_lan: ['lan mua 2026', 'so lan mua', 'lan mua'], mua_dau: ['mua dau'], mua_cuoi: ['mua gan nhat', 'don gan nhat'], chu_ky: ['chu ky tb ngay', 'chu ky tv', 'chu ky tv ngay'] },
+  TIEM: { ma_kh: ['ma kh', 'lcv id', 'ma khach hang'], ma_shop: ['ma shop tttc', 'ma shop', 'shop', 'tttc'], ho_ten: ['ten kh', 'nguoi lien he', 'ho ten'], sdt: ['sdt', 'so dien thoai'], nguoi_tiem: ['nguoi tiem', 'ten be', 'ho ten be'], ns_nguoi_tiem: ['ngay sinh nguoi tiem', 'ngay sinh be'], quan_he: ['quan he'], vaccine: ['vaccine', 'vac xin'], mui: ['mui', 'mui so'], ngay_tiem: ['ngay tiem gan nhat', 'ngay tiem'], ngay_hen: ['ngay hen'], goi: ['loai goi', 'goi'], mui_con: ['con lai', 'mui con lai'], thanh_toan: ['thanh toan'] }
+};
+const NHOM = { 'man tinh': 'MAN_TINH', 'cat lieu': 'CAT_LIEU', bau: 'BAU_NHI', nhi: 'BAU_NHI', 'bau nhi': 'BAU_NHI', hot: 'HOT', 'hang hot': 'HOT' };
+
+export function nhanDang(dau) {
+  const h = dau.map(bo), co = x => h.includes(bo(x));
+  const tim = (...ds) => { for (const d of ds) { const i = h.indexOf(bo(d)); if (i >= 0) return i } return -1 };
+  const tep = (nhom, m) => ({ loai: 'TEP_KHACH', nhom, cot: { sdt: tim('SĐT'), ho_ten: tim('Tên KH'), ma_he_thong: tim('Mã KH'), ma_shop: tim('Mã shop PT', 'Mã shop', 'Shop'), tt: tim('Trạng thái giữ chân'), vang: tim('Số ngày vắng (mọi SP)', 'Số ngày vắng', 'Số ngày từ lần mua'),
+    mua_nt: tim('Mua NT gần nhất (13 shop)'), mua_lc: tim('Mua LC gần nhất (toàn chuỗi)', 'Mua gần nhất toàn chuỗi LC'), lan_nt: tim('Tổng lần mua NT'), ql: tim('Tỷ lệ quay lại'), hot_pt: tim('Tỷ trọng HOT'), km_pt: tim('Tỷ lệ đơn có CTKM', 'Tỷ lệ đơn KM'),
+    tiem: tim('Tình trạng tiêm'), vaccine: tim('✅ Mũi đã tiêm', 'Mũi đã tiêm'), hen: tim('Lịch hẹn tiêm'), co_hoi_vx: tim('Cơ hội vaccine (bản thân chưa tiêm)', 'Định hướng vaccine', 'Cơ hội vaccine (tối đa 5)', 'Cơ hội vaccine'), ...m } });
+  if (co('SĐT') || co('Tên KH')) {
+    if (tim('Nhóm HOT chính') >= 0) return tep('HOT', { con1: tim('Nhóm HOT chính'), so_lan: tim('Số lần mua HOT'), sp: tim('SP HOT gần nhất'), cuoi: tim('SP HOT gần nhất') });
+    if (tim('Bầu–Nhi: nhóm SKU (lần/SL)') >= 0) return tep('BAU_NHI', { con: tim('Bầu–Nhi: nhóm SKU (lần/SL)'), so_lan: tim('Số lần mua Bầu–Nhi'), cuoi: tim('Mua Bầu–Nhi gần nhất', 'Mua gần nhất'), chu_ky: tim('Chu kỳ quay lại TV (ngày)') });
+    if (tim('Nhóm cắt liều (số lần)', 'Nhóm cắt liều đã mua (số lần)') >= 0) return tep('CAT_LIEU', { con: tim('Nhóm cắt liều (số lần)', 'Nhóm cắt liều đã mua (số lần)'), so_lan: tim('Số lần mua CL'), cuoi: tim('Mua CL gần nhất', 'Ngày mua gần nhất'), chu_ky: tim('Chu kỳ quay lại NT (ngày)'), sp: tim('Liều gần nhất') });
+    if (tim('Nhóm bệnh (số lần)') >= 0) return tep('MAN_TINH', { con: tim('Nhóm bệnh (số lần)'), so_lan: tim('Số lần mua MT'), cuoi: tim('Mua MT gần nhất', 'Mua gần nhất'), chu_ky: tim('Chu kỳ nhóm bệnh (ngày)', 'Chu kỳ TV (ngày)'), sp: tim('Thuốc gần nhất'), toi_han: tim('Nhóm tới hạn sớm nhất'), du_kien: tim('Dự kiến mua lại') });
+  }
+  let tot = null;
+  for (const [loai, ds] of Object.entries(COT)) { const cot = {}; for (const [k, bd] of Object.entries(ds)) { const i = h.findIndex((x, i) => bd.includes(x) && !Object.values(cot).includes(i)); if (i >= 0) cot[k] = i }
+    const can = { DON_THUOC: ['ma_kh', 'ma_shop', 'ma_don', 'ngay', 'san_pham'], NHIP_THUOC: ['ma_kh', 'ma_shop', 'nhom_benh', 'so_lan', 'mua_cuoi'], TIEM: ['ma_kh', 'ma_shop'] }[loai]; const thieu = can.filter(k => cot[k] == null);
+    if (loai === 'TIEM' && cot.vaccine == null && cot.goi == null) thieu.push('vaccine'); const diem = Object.keys(cot).length - thieu.length * 5; if (!tot || diem > tot.diem) tot = { loai, cot, thieu, diem } }
+  return tot;
+}
+// Dòng tiêu đề không phải lúc nào cũng là dòng 1: chọn dòng nhận ra nhiều cột nhất trong 8 dòng đầu.
+export function docBang(bang, ngayChot) {
+  let t = null, r0 = 0;
+  for (let i = 0; i < Math.min(8, bang.length); i++) { const n = nhanDang((bang[i] || []).map(x => x ?? '')); const d = n.loai === 'TEP_KHACH' ? 100 : n.thieu.length ? -10 : n.diem; if (!t || d > t.d) { t = { ...n, d }; r0 = i } }
+  if (!t || t.thieu?.length) return { loi: 'Chưa nhận ra tệp. Thiếu cột: ' + (t?.thieu || []).join(', '), rows: [] };
+  const rows = [], lay = (r, i) => i == null || i < 0 ? null : r[i];
+  for (const r of bang.slice(r0 + 1)) {
+    if (!r || r.every(trong)) continue; let o;
+    if (t.loai === 'TEP_KHACH') { const c = t.cot, ql = chu(lay(r, c.ql)).match(/(\d+)\s*\/\s*(\d+)/), tt = trangThai(lay(r, c.tt)); let con = c.con >= 0 ? nhomCon(lay(r, c.con)) : [];
+      const sl = so(lay(r, c.so_lan)); if (c.con1 >= 0 && chu(lay(r, c.con1))) con = [{ t: chu(lay(r, c.con1)), l: sl || 1 }];
+      o = { nhom: t.nhom, ngay_chot: ngayChot, sdt: sdt(lay(r, c.sdt)), ho_ten: chu(lay(r, c.ho_ten)), ma_he_thong: chu(lay(r, c.ma_he_thong)), ma_shop: shop(lay(r, c.ma_shop)), ...tt, vang: so(lay(r, c.vang)), mua_nt: ngay(lay(r, c.mua_nt)), mua_lc: ngay(lay(r, c.mua_lc)), lan_nt: so(lay(r, c.lan_nt)), thang_mua: ql ? +ql[1] : null, thang_td: ql ? +ql[2] : null, hot_pt: so(lay(r, c.hot_pt)), km_pt: so(lay(r, c.km_pt)),
+        tiem: tiem(lay(r, c.tiem)), vaccine: chu(lay(r, c.vaccine)), hen_tiem: ngay(lay(r, c.hen)), co_hoi_vx: chu(lay(r, c.co_hoi_vx)), con, so_lan: sl, mua_cuoi: ngay(lay(r, c.cuoi)), chu_ky: so(lay(r, c.chu_ky)), san_pham: chu(lay(r, c.sp)).replace(/\s*\(\d{1,2}\/\d{1,2}\/\d{2,4}\)$/, ''), con_toi_han: chu(lay(r, c.toi_han)), chu_ky_con: t.nhom === 'MAN_TINH' ? so(lay(r, c.chu_ky)) : null, du_kien: ngay(lay(r, c.du_kien)) };
+    } else { o = {}; for (const [k, i] of Object.entries(t.cot)) { const v = lay(r, i); o[k] = /^(ngay|ngay_sinh|ns_nguoi_tiem|mua_dau|mua_cuoi|ngay_tiem|ngay_hen)$/.test(k) ? ngay(v) : k === 'ma_shop' ? shop(v) : k === 'gia_tri' ? tien(v) : /^(so_luong|so_ngay|so_lan|chu_ky|mui|mui_con)$/.test(k) ? String(so(v) ?? '') : k === 'nhom' ? NHOM[bo(v)] || chu(v) : chu(v) } }
+    for (const k in o) if (o[k] === null || o[k] === '') delete o[k]; else if (typeof o[k] === 'number') o[k] = String(o[k]);
+    rows.push(o);
+  }
+  return { loai: t.loai, nhom: t.nhom, cot: t.cot, rows };
+}
