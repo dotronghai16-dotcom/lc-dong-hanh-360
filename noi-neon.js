@@ -1,16 +1,16 @@
 // NỐI NEON: gọi hàm qua Data API bằng thẻ 15 phút giữ trong bộ nhớ trang. Đăng nhập theo nơi đặt trang:
 // - Cloudflare: qua /auth cùng tên miền, phiên nằm trong cookie HttpOnly.
-// - GitHub Pages: gọi thẳng Neon Auth. Safari chặn cookie khác tên miền nên không dùng cookie, giữ mã phiên trong localStorage (cách supabase-js và Vaxora đang làm).
+// - GitHub Pages: gọi thẳng Neon Auth, đi hai đường cùng lúc. Cookie của Neon (Chrome giữ được) và mã phiên gửi kèm trong header, giữ ở localStorage như supabase-js và Vaxora đang làm (cho Safari, vốn chặn cookie khác tên miền).
 import { NEON } from './cau-hinh.js';
 const THANG = /^https:/.test(NEON.dangNhap), KHOA = 'lc360_phien'; let the = null, het = 0, dangLay = null;
 const phien = { lay: () => { try { return localStorage.getItem(KHOA) } catch { return null } }, dat: v => { try { v ? localStorage.setItem(KHOA, v) : localStorage.removeItem(KHOA) } catch {} } };
 const goiAuth = async (duong, than) => {
   const h = than ? { 'content-type': 'application/json' } : {}, ma = THANG && phien.lay(); if (ma) h.authorization = 'Bearer ' + ma;
-  const r = await fetch(`${NEON.dangNhap}/${duong}`, { method: than ? 'POST' : 'GET', headers: h, body: than && JSON.stringify(than), credentials: THANG ? 'omit' : 'same-origin', cache: 'no-store' });
+  const r = await fetch(`${NEON.dangNhap}/${duong}`, { method: than ? 'POST' : 'GET', headers: h, body: than && JSON.stringify(than), credentials: THANG ? 'include' : 'same-origin', cache: 'no-store' });
   const d = await r.json().catch(() => null); if (!r.ok) throw Object.assign(new Error(d?.message || `Máy chủ đăng nhập báo lỗi ${r.status}`), { ma: d?.code || '', so: r.status }); return { d, r } };
 const doc = t => JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
 const layThe = moi => { if (!moi && the && Date.now() < het) return the;
-  return dangLay ??= (async () => { if (THANG && !phien.lay()) return the = null; const { d, r } = await goiAuth('get-session'); if (THANG && !d?.session) phien.dat(null); the = d?.session ? r.headers.get('set-auth-jwt') : null; if (the) { const c = doc(the); het = Date.now() + (c.exp - c.iat - 60) * 1000 } return the })().finally(() => { dangLay = null }) };
+  return dangLay ??= (async () => { const { d, r } = await goiAuth('get-session'); if (THANG && !d?.session) phien.dat(null); the = d?.session ? r.headers.get('set-auth-jwt') : null; if (the) { const c = doc(the); het = Date.now() + (c.exp - c.iat - 60) * 1000 } return the })().finally(() => { dangLay = null }) };
 export const coPhien = async () => !!(await layThe(true));
 export async function vao(email, mk) { phien.dat(null); try { const { d, r } = await goiAuth('sign-in/email', { email, password: mk }); if (THANG) phien.dat(r.headers.get('set-auth-token') || d?.token) } catch (e) { throw new Error(e.so === 401 ? 'Email hoặc mật khẩu không đúng.' : e.so === 429 ? 'Thử quá nhiều lần. Chờ một phút rồi đăng nhập lại.' : e.ma === 'EMAIL_NOT_VERIFIED' ? 'Email chưa được xác nhận.' : e.message) } if (!await coPhien()) throw new Error('Đăng nhập được nhưng trình duyệt không giữ phiên. Kiểm tra cài đặt cookie.') }
 // Đặt mật khẩu lần đầu hoặc quên mật khẩu: Neon gửi mã tới email, người dùng tự đặt mật khẩu mới. Máy chủ trả lời giống nhau dù email có tài khoản hay không.
