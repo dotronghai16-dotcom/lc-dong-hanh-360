@@ -24,7 +24,7 @@ const tiem = v => { const s = bo(v); return s.startsWith('da tiem') ? 'DA_TIEM' 
 
 // Bí danh tiêu đề → cột chuẩn cho ba loại tệp dạng dòng
 const COT = {
-  DON_THUOC: { ma_kh: ['ma kh', 'ma khach hang', 'ma khach'], ma_shop: ['ma shop', 'shop', 'ma shop pt'], ho_ten: ['ten kh', 'ho ten', 'ten khach hang', 'ho ten kh'], sdt: ['sdt', 'so dien thoai', 'dien thoai'], ngay_sinh: ['ngay sinh'], gioi_tinh: ['gioi tinh'], ma_don: ['ma don', 'ma don hang', 'so hoa don'], ngay: ['ngay mua', 'ngay', 'ngay ban', 'ngay hoan tat'], san_pham: ['san pham', 'ten sp', 'ten san pham', 'thuoc'], nhom: ['nhom', 'nhom khach', 'nhom hang'], nhom_con: ['nhom con', 'nhom benh', 'nganh hang'], so_luong: ['so luong', 'sl'], so_ngay: ['so ngay dung', 'so ngay'], gia_tri: ['gia tri don', 'gia tri', 'thanh tien', 'doanh thu'] },
+  DON_THUOC: { ma_kh: ['ma kh', 'ma khach hang', 'ma khach'], ma_shop: ['ma shop', 'shop', 'ma shop pt'], ho_ten: ['ten kh', 'ho ten', 'ten khach hang', 'ho ten kh'], sdt: ['sdt', 'so dien thoai', 'dien thoai', 'sdt kh', 'so dt'], ngay_sinh: ['ngay sinh'], gioi_tinh: ['gioi tinh'], ma_don: ['ma don', 'ma don hang', 'so hoa don', 'ma hoa don', 'so don hang'], ngay: ['ngay mua', 'ngay', 'ngay ban', 'ngay hoan tat'], san_pham: ['san pham', 'ten sp', 'ten san pham', 'thuoc'], nhom: ['nhom', 'nhom khach', 'nhom hang'], nhom_con: ['nhom con', 'nhom benh', 'nganh hang'], so_luong: ['so luong', 'sl'], so_ngay: ['so ngay dung', 'so ngay'], gia_tri: ['gia tri don', 'gia tri', 'thanh tien', 'doanh thu'] },
   NHIP_THUOC: { ma_kh: ['ma kh', 'ma khach hang'], ma_shop: ['ma shop', 'shop'], ho_ten: ['ten kh', 'ho ten'], sdt: ['sdt', 'so dien thoai'], nhom_benh: ['nhom benh'], so_lan: ['lan mua 2026', 'so lan mua', 'lan mua'], mua_dau: ['mua dau'], mua_cuoi: ['mua gan nhat', 'don gan nhat'], chu_ky: ['chu ky tb ngay', 'chu ky tv', 'chu ky tv ngay'] },
   TIEM: { ma_kh: ['ma kh', 'lcv id', 'ma khach hang'], ma_shop: ['ma shop tttc', 'ma shop', 'shop', 'tttc'], ho_ten: ['ten kh', 'nguoi lien he', 'ho ten'], sdt: ['sdt', 'so dien thoai'], nguoi_tiem: ['nguoi tiem', 'ten be', 'ho ten be'], ns_nguoi_tiem: ['ngay sinh nguoi tiem', 'ngay sinh be'], quan_he: ['quan he'], vaccine: ['vaccine', 'vac xin'], mui: ['mui', 'mui so'], ngay_tiem: ['ngay tiem gan nhat', 'ngay tiem'], ngay_hen: ['ngay hen'], goi: ['loai goi', 'goi'], mui_con: ['con lai', 'mui con lai'], thanh_toan: ['thanh toan'] }
 };
@@ -44,16 +44,24 @@ export function nhanDang(dau) {
   }
   let tot = null;
   for (const [loai, ds] of Object.entries(COT)) { const cot = {}; for (const [k, bd] of Object.entries(ds)) { const i = h.findIndex((x, i) => bd.includes(x) && !Object.values(cot).includes(i)); if (i >= 0) cot[k] = i }
-    const can = { DON_THUOC: ['ma_kh', 'ma_shop', 'ma_don', 'ngay', 'san_pham'], NHIP_THUOC: ['ma_kh', 'ma_shop', 'nhom_benh', 'so_lan', 'mua_cuoi'], TIEM: ['ma_kh', 'ma_shop'] }[loai]; const thieu = can.filter(k => cot[k] == null);
-    if (loai === 'TIEM' && cot.vaccine == null && cot.goi == null) thieu.push('vaccine'); const diem = Object.keys(cot).length - thieu.length * 5; if (!tot || diem > tot.diem) tot = { loai, cot, thieu, diem } }
+    const thieu = thieuCot(loai, cot), diem = Object.keys(cot).length - thieu.length * 5; if (!tot || diem > tot.diem) tot = { loai, cot, thieu, diem } }
   return tot;
 }
+// Tên cột bằng tiếng thường, để màn Tải tệp cho người dùng tự ghép khi app không nhận ra.
+export const TEN_COT = { sdt: 'Số điện thoại', ma_kh: 'Mã khách hàng', ho_ten: 'Tên khách', ma_shop: 'Shop', ngay: 'Ngày mua', san_pham: 'Tên hàng', nhom: 'Nhóm hàng', nhom_con: 'Nhóm bệnh hoặc ngành hàng', ma_don: 'Mã đơn', so_ngay: 'Số ngày dùng thuốc', gia_tri: 'Giá trị đơn' };
+export const thieuCot = (loai, c) => { const co = k => c[k] != null && c[k] !== -1, t = []; if (loai === 'DON_THUOC') { if (!co('ma_kh') && !co('sdt')) t.push('sdt'); for (const k of ['ma_shop', 'ngay', 'san_pham']) if (!co(k)) t.push(k) }
+  if (loai === 'NHIP_THUOC') { if (!co('ma_kh') && !co('sdt')) t.push('sdt'); for (const k of ['ma_shop', 'nhom_benh', 'so_lan', 'mua_cuoi']) if (!co(k)) t.push(k) } if (loai === 'TIEM') { for (const k of ['ma_kh', 'ma_shop']) if (!co(k)) t.push(k); if (!co('vaccine') && !co('goi')) t.push('vaccine') } return t };
+const nhanDangDon = dau => { const h = dau.map(bo), cot = {}; for (const [k, bd] of Object.entries(COT.DON_THUOC)) { const i = h.findIndex((x, i) => bd.includes(x) && !Object.values(cot).includes(i)); if (i >= 0) cot[k] = i } return cot };
+export const dauVet = dau => dau.map(bo).join('|');
 // Dòng tiêu đề không phải lúc nào cũng là dòng 1: chọn dòng nhận ra nhiều cột nhất trong 8 dòng đầu.
-export function docBang(bang, ngayChot) {
+// nho: cách ghép cột người dùng đã chọn lần trước, theo dấu vết tiêu đề. { cot: { san_pham: 3 }, chung: { ma_shop: '80711', nhom: 'MAN_TINH' } }
+export function docBang(bang, ngayChot, nho = {}) {
   let t = null, r0 = 0;
-  for (let i = 0; i < Math.min(8, bang.length); i++) { const n = nhanDang((bang[i] || []).map(x => x ?? '')); const d = n.loai === 'TEP_KHACH' ? 100 : n.thieu.length ? -10 : n.diem; if (!t || d > t.d) { t = { ...n, d }; r0 = i } }
-  if (!t || t.thieu?.length) return { loi: 'Chưa nhận ra tệp. Thiếu cột: ' + (t?.thieu || []).join(', '), rows: [] };
-  const rows = [], lay = (r, i) => i == null || i < 0 ? null : r[i];
+  for (let i = 0; i < Math.min(8, bang.length); i++) { const g = nho[dauVet((bang[i] || []).map(x => x ?? ''))]; if (g) { t = { loai: 'DON_THUOC', cot: g.cot, chung: g.chung, d: 200, thieu: thieuCot('DON_THUOC', { ...g.cot, ...g.chung }) }; r0 = i; break }
+    const n = nhanDang((bang[i] || []).map(x => x ?? '')); const d = n.loai === 'TEP_KHACH' ? 100 : n.thieu.length ? n.diem - 100 : n.diem; if (!t || d > t.d) { t = { ...n, d }; r0 = i } }
+  if (!t || t.thieu?.length) { let dong = 0; for (let i = 0; i < Math.min(8, bang.length); i++) if ((bang[i] || []).filter(x => !trong(x)).length > (bang[dong] || []).filter(x => !trong(x)).length) dong = i; const r = t && Object.keys(t.cot).length > 2 ? r0 : dong; const don = nhanDangDon(bang[r] || []);
+    return { loi: 'App chưa hiểu tệp này, chưa thấy cột: ' + thieuCot('DON_THUOC', don).map(k => TEN_COT[k].toLowerCase()).join(', '), rows: [], ghep: { r0: r, dau: (bang[r] || []).map(x => chu(x)), mau: (bang[r + 1] || []).map(x => chu(x)), cot: don } } }
+  const rows = [], lay = (r, i) => i == null || i < 0 ? null : r[i]; const tuDat = t.loai === 'DON_THUOC' && (t.cot.ma_don == null || t.cot.ma_don < 0);
   for (const r of bang.slice(r0 + 1)) {
     if (!r || r.every(trong)) continue; let o;
     if (t.loai === 'TEP_KHACH') { const c = t.cot, ql = chu(lay(r, c.ql)).match(/(\d+)\s*\/\s*(\d+)/), tt = trangThai(lay(r, c.tt)); let con = c.con >= 0 ? nhomCon(lay(r, c.con)) : [];
@@ -61,8 +69,13 @@ export function docBang(bang, ngayChot) {
       o = { nhom: t.nhom, ngay_chot: ngayChot, sdt: sdt(lay(r, c.sdt)), ho_ten: chu(lay(r, c.ho_ten)), ma_he_thong: chu(lay(r, c.ma_he_thong)), ma_shop: shop(lay(r, c.ma_shop)), ...tt, vang: so(lay(r, c.vang)), mua_nt: ngay(lay(r, c.mua_nt)), mua_lc: ngay(lay(r, c.mua_lc)), lan_nt: so(lay(r, c.lan_nt)), thang_mua: ql ? +ql[1] : null, thang_td: ql ? +ql[2] : null, hot_pt: so(lay(r, c.hot_pt)), km_pt: so(lay(r, c.km_pt)),
         tiem: tiem(lay(r, c.tiem)), vaccine: chu(lay(r, c.vaccine)), hen_tiem: ngay(lay(r, c.hen)), co_hoi_vx: chu(lay(r, c.co_hoi_vx)), con, so_lan: sl, mua_cuoi: ngay(lay(r, c.cuoi)), chu_ky: so(lay(r, c.chu_ky)), san_pham: chu(lay(r, c.sp)).replace(/\s*\(\d{1,2}\/\d{1,2}\/\d{2,4}\)$/, ''), con_toi_han: chu(lay(r, c.toi_han)), chu_ky_con: t.nhom === 'MAN_TINH' ? so(lay(r, c.chu_ky)) : null, du_kien: ngay(lay(r, c.du_kien)) };
     } else { o = {}; for (const [k, i] of Object.entries(t.cot)) { const v = lay(r, i); o[k] = /^(ngay|ngay_sinh|ns_nguoi_tiem|mua_dau|mua_cuoi|ngay_tiem|ngay_hen)$/.test(k) ? ngay(v) : k === 'ma_shop' ? shop(v) : k === 'gia_tri' ? tien(v) : /^(so_luong|so_ngay|so_lan|chu_ky|mui|mui_con)$/.test(k) ? String(so(v) ?? '') : k === 'nhom' ? NHOM[bo(v)] || chu(v) : chu(v) } }
+    if (t.chung) for (const [k, v] of Object.entries(t.chung)) o[k] ||= v;
+    // tệp không có mã đơn: mỗi khách, mỗi shop, mỗi ngày là một lần mua. Nhờ vậy tải chồng tệp vẫn không nhân đôi.
+    if (tuDat && (o.ma_kh || o.sdt) && o.ngay) o.ma_don = `TU-${o.ma_shop}-${o.ma_kh || o.sdt}-${o.ngay}`;
     for (const k in o) if (o[k] === null || o[k] === '') delete o[k]; else if (typeof o[k] === 'number') o[k] = String(o[k]);
     rows.push(o);
   }
-  return { loai: t.loai, nhom: t.nhom, cot: t.cot, rows };
+  return { loai: t.loai, nhom: t.nhom, cot: t.cot, rows, tuDat };
 }
+// Cắt phần theo ranh giới đơn hàng để một đơn không bị xẻ đôi.
+export function cat(rows, n) { const ra = []; let i = 0; while (i < rows.length) { let j = Math.min(i + n, rows.length); while (j < rows.length && j < i + n + 300 && rows[j].ma_don && rows[j].ma_don === rows[j - 1].ma_don) j++; ra.push(rows.slice(i, j)); i = j } return ra }

@@ -27,3 +27,11 @@ export const chep = async t => { try { await navigator.clipboard.writeText(t); b
 addEventListener('pointerover', e => { const t = e.target.closest?.('[data-nhan]'), n = $('#nhan'); if (!t) return n.hidden = true; n.textContent = t.dataset.nhan; n.hidden = false; const r = t.getBoundingClientRect(); n.style.left = Math.max(8, Math.min(innerWidth - n.offsetWidth - 8, r.left + r.width / 2 - n.offsetWidth / 2)) + 'px'; n.style.top = Math.max(8, r.top - n.offsetHeight - 6) + 'px' }); addEventListener('scroll', () => $('#nhan').hidden = true, true);
 // Gắn nhãn cột cho bảng xếp dọc trên điện thoại
 new MutationObserver(() => { for (const t of $$('table.stack')) { const c = [...(t.rows[0]?.cells || [])].map(x => x.textContent); $$('tbody tr', t).forEach(r => [...r.cells].forEach((d, i) => d.dataset.l ??= c[i] || '')) } }).observe(document.documentElement, { childList: true, subtree: true });
+
+// MẺ KHÁCH: tên và câu giải thích bằng tiếng thường cho từng hành trình. Tên chính thức H1–H7 vẫn nằm ở Thiết lập.
+export const MO = { H1: ['Khách mới, gọi hỏi thăm', 'Mua lần đầu vài ngày trước. Gọi sớm để khách quay lại lần hai.'], H2: ['Sắp hết thuốc mãn tính', 'Tới kỳ mua lại, nhắc để khách không bị thiếu thuốc.'], H3: ['Tới lịch tiêm', 'Có hẹn tiêm trong mấy ngày tới, hoặc đã qua hẹn mà chưa tiêm.'], H4: ['Sắp hết gói tiêm', 'Gói chỉ còn một mũi, hoặc vừa tiêm hết gói.'],
+  H5: ['Đang chậm quay lại', 'Quá nhịp mua thường lệ nhưng chưa bỏ hẳn, gọi lúc này dễ nói chuyện nhất.'], H6: ['Đã rời, còn mời lại được', 'Vắng lâu hơn hẳn nhịp cũ, chưa quá một năm.'], H7: ['Mẹ và bé chưa có hồ sơ tiêm', 'Vừa mua hàng Bầu–Nhi, hệ thống chưa thấy mũi tiêm nào.'], CD: ['Mời thêm nhóm hàng', 'Khách hợp để mời, theo chiến dịch.'] };
+export const tenMe = v => v.cd?.ten || MO[v.hanh_trinh]?.[0] || ht(v.hanh_trinh);
+export const tenNet = n => { const i = n.indexOf(':'), a = n.slice(0, i), b = n.slice(i + 1); return b === '*' ? NHOM[a] : b };
+export const cach = d => d == null ? '' : d <= 0 ? 'hôm nay' : d === 1 ? 'hôm qua' : `${so(d)} ngày trước`;
+export const congNgay = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
