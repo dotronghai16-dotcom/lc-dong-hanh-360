@@ -12,7 +12,9 @@ export async function moKetNoi(bao) {
   sb = window.supabase.createClient(SUPABASE.url, SUPABASE.khoa); const { data } = await sb.auth.getSession(); return !!data.session;
 }
 export async function dangNhap(email, mk) { if (nn) return nn.vao(email, mk).catch(e => { throw dich(e) }); const { error } = await sb.auth.signInWithPassword({ email, password: mk }); if (error) throw new Loi(/invalid login/i.test(error.message) ? 'Email hoặc mật khẩu không đúng.' : error.message) }
-export async function dangXuat() { if (nn) await nn.ra(); if (sb) await sb.auth.signOut(); location.reload() }
+export async function boPhien() { try { if (nn) await nn.ra(); if (sb) await sb.auth.signOut() } catch (e) { console.info(e) } }
+// Máy ở shop dùng chung: đăng xuất thì bỏ luôn màn đang mở, người vào sau bắt đầu từ màn chính của mình.
+export async function dangXuat() { await boPhien(); history.replaceState(null, '', location.pathname + location.search); location.reload() }
 export const doiVai = uid => { nguoi = uid }; export const vaiDang = () => nguoi;
 let hang = Promise.resolve();
 export async function goi(ham, tham = {}) {
@@ -27,7 +29,8 @@ export async function goi(ham, tham = {}) {
 // Tính lại theo từng phần để mỗi lượt gọi ngắn: chuẩn bị, từng shop, cuối cùng là mua kèm.
 export async function tinhLai(bao = () => {}) {
   const goiPhan = p => goi('f_tinh_lai', { p_req: maYC(), p_phan: p }), { phan } = await goiPhan('CHUAN_BI'); let khach = 0, i = 0;
-  for (const p of phan) { bao(`Đang tính shop ${++i}/${phan.length}`); khach += (await goiPhan(p)).khach } bao('Đang tìm mua kèm'); await goiPhan('NET'); return { khach };
+  for (const p of phan) { bao(`Đang tính shop ${++i}/${phan.length}`); khach += (await goiPhan(p)).khach } bao('Đang tìm mua kèm'); await goiPhan('NET');
+  i = 0; for (const p of phan) { bao(`Đang chấm điểm cơ hội ${++i}/${phan.length}`); await goiPhan('HUONG:' + p) } return { khach };
 }
 // Chỉ đường Neon cho ASM đặt mật khẩu ngay trong app. Supabase phải tạo người dùng ở trang quản trị.
 export const DAT_MK = !!NEON.duLieu;
