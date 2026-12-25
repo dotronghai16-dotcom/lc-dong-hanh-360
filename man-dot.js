@@ -1,5 +1,5 @@
 // ĐỢT GIAO KHÁCH: ASM theo dõi và đo, Quản lý duyệt rồi chia, nhân viên xem kết quả của mình.
-import { S, $, $$, h, so, tien, ngay, luc, tr, hang, goi, maYC, chay, hop, chan, baoTin, VS, TINH, NHOM, MOC, chonShop, tenShop, tenViec, pt, congNgay, gap, chiaNot } from './chung.js'; import { tinhLai } from './ket-noi.js';
+import { DOI } from './man-ky.js'; import { S, $, $$, h, so, tien, ngay, luc, tr, hang, goi, maYC, chay, hop, chan, baoTin, VS, TINH, NHOM, MOC, chonShop, tenShop, tenViec, pt, congNgay, gap, chiaNot } from './chung.js'; import { tinhLai } from './ket-noi.js';
 const laASM = () => S.toi.vai_tro === 'ASM', TTS = { CHO: ['Chờ duyệt', 'canh'], DUYET: ['Đã duyệt', 'ok'], TRA: ['Trả lại', 'xau'], HUY: ['Đã bỏ', 'x'] }, thanh = (n, m, k = '') => `<div class="th-d ${k}"><i style="width:${m ? Math.max(.6, 84 * n / m) : 0}%"></i><b>${so(n)}</b></div>`;
 const trangThai = x => [x.qua_han && `<span class="tag xau">${so(x.qua_han)} shop quá hạn duyệt</span>`, x.cho - x.qua_han > 0 && `<span class="tag canh">${so(x.cho - x.qua_han)} shop chờ duyệt</span>`, x.tra && `<span class="tag xau">${so(x.tra)} shop trả lại</span>`, x.xong ? '<span class="tag x">Đã đo xong</span>' : x.duyet ? '<span class="tag ok">Đang gọi</span>' : ''].filter(Boolean).join(' ');
 
@@ -15,7 +15,7 @@ export async function dot(m, id) {
 }
 
 // ===== 7b. VÒNG ĐO của một đợt
-const chuLoc = l => [l.nhom && NHOM[l.nhom], l.nhom2 && NHOM[l.nhom2], l.tinh && TINH[l.tinh][0], l.tre && MOC[l.tre]].filter(Boolean).join(', ');
+const chuLoc = l => [l.nhom && NHOM[l.nhom], l.nhom2 && NHOM[l.nhom2], l.tinh && TINH[l.tinh][0], l.tre && MOC[l.tre], DOI[l.doi]?.[0]].filter(Boolean).join(', ');
 async function motDot(m, id) {
   const L = S.locDot?.id === id ? S.locDot : S.locDot = { id, shop: '', nv: '' }, d = await goi('f_dot', { p_dot: id, p_shop: L.shop || null, p_nv: L.nv || null }); if (!m.isConnected) return; const p = d.pheu, s = d.so_sanh, c = d.cong_don, x = d.hoc, nap = () => motDot(m, id).catch(e => baoTin(e.message, { loi: true }));
   const chuaMua = d.ly_do.reduce((t, y) => t + y.so, 0), max = Math.max(1, +p.du || 0, p.giao), lonLy = Math.max(1, ...d.ly_do.map(y => y.so)), hetHang = d.ly_do.find(y => y.ma === 'HET_HANG')?.so, denDo = s.tu && ngay(congNgay(s.tu, d.cua_so)), loc = !!L.nv;

@@ -21,16 +21,19 @@ export async function goi(ham, tham = {}) {
   if (!/^f_[a-z_]+$/.test(ham)) throw new Loi('Tên hàm sai');
   if (nn) try { return await nn.rpc(ham, tham) } catch (e) { throw dich(e) }
   if (sb) { const { data, error } = await sb.rpc(ham, tham); if (error) throw dich(error); return data }
+  // chạy thử: máy dữ liệu nằm ngay trong trang, nên nhường một nhịp giữa hai lượt để màn hình kịp vẽ và nhận bấm
   const ks = Object.keys(tham), uid = nguoi, lam = () => may.transaction(async tx => {
     await tx.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: uid })]); await tx.exec('set local role authenticated');
     return (await tx.query(`select public.${ham}(${ks.map((k, i) => `${k} => $${i + 1}`).join(', ')}) x`, ks.map(k => tham[k]))).rows[0].x });
-  const kq = hang.then(lam); hang = kq.catch(() => {}); try { return JSON.parse(JSON.stringify(await kq)) } catch (e) { throw dich(e) }
+  const kq = hang.then(() => new Promise(r => setTimeout(r))).then(lam); hang = kq.catch(() => {}); try { return JSON.parse(JSON.stringify(await kq)) } catch (e) { throw dich(e) }
 }
 // Tính lại theo từng phần để mỗi lượt gọi ngắn: chuẩn bị, từng shop, cuối cùng là mua kèm.
 export async function tinhLai(bao = () => {}) {
   const goiPhan = p => goi('f_tinh_lai', { p_req: maYC(), p_phan: p }), { phan } = await goiPhan('CHUAN_BI'); let khach = 0, i = 0;
   for (const p of phan) { bao(`Đang tính shop ${++i}/${phan.length}`); khach += (await goiPhan(p)).khach } bao('Đang tìm mua kèm'); await goiPhan('NET');
-  i = 0; for (const p of phan) { bao(`Đang chấm điểm cơ hội ${++i}/${phan.length}`); await goiPhan('HUONG:' + p) } return { khach };
+  i = 0; for (const p of phan) { bao(`Đang chấm điểm cơ hội ${++i}/${phan.length}`); await goiPhan('HUONG:' + p) }
+  i = 0; for (const p of phan) { bao(`Đang so thói quen mua ${++i}/${phan.length}`); await goiPhan('DOI:' + p) }
+  i = 0; for (const p of phan) { bao(`Đang xếp nhu cầu của khách ${++i}/${phan.length}`); await goi('f_nhu_cau_tinh', { p_shop: p, p_req: maYC() }) } return { khach };
 }
 // Chỉ đường Neon cho ASM đặt mật khẩu ngay trong app. Supabase phải tạo người dùng ở trang quản trị.
 export const DAT_MK = !!NEON.duLieu;
