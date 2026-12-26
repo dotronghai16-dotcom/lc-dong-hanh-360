@@ -16,6 +16,8 @@ export async function vao(email, mk) { phien.dat(null); try { const { d, r } = a
 // Đặt mật khẩu lần đầu hoặc quên mật khẩu: Neon gửi mã tới email, người dùng tự đặt mật khẩu mới. Máy chủ trả lời giống nhau dù email có tài khoản hay không.
 export async function guiMa(email) { try { await goiAuth('email-otp/request-password-reset', { email }) } catch (e) { if (e.so !== 404) throw loiMa(e); await goiAuth('forget-password/email-otp', { email }).catch(x => { throw loiMa(x) }) } }
 export async function datLai(email, ma, mk) { try { await goiAuth('email-otp/reset-password', { email, otp: ma, password: mk }) } catch (e) { throw loiMa(e) } }
+// Đang đăng nhập thì tự đổi được, phải gõ đúng mật khẩu đang dùng.
+export async function doiMk(cu, moi) { try { await goiAuth('change-password', { currentPassword: cu, newPassword: moi }) } catch (e) { throw new Error(e.ma === 'INVALID_PASSWORD' ? 'Mật khẩu đang dùng không đúng.' : e.so === 404 ? 'Máy chủ chưa mở cách đổi này. Đăng xuất rồi bấm Đặt mật khẩu lần đầu hoặc quên mật khẩu.' : loiMa(e).message) } }
 const loiMa = e => new Error(e.so === 429 || e.ma === 'TOO_MANY_ATTEMPTS' ? 'Thử quá nhiều lần. Chờ vài phút rồi bấm Gửi mã lại.' : e.ma === 'OTP_EXPIRED' ? 'Mã đã hết hạn. Bấm Gửi mã lại.' : e.ma === 'INVALID_OTP' || e.ma === 'USER_NOT_FOUND' ? 'Mã không đúng hoặc đã hết hạn.' : /^PASSWORD_TOO/.test(e.ma) ? 'Mật khẩu phải từ 8 đến 128 ký tự.' : e.message);
 export async function ra() { the = null; try { await goiAuth('sign-out', {}) } finally { phien.dat(null) } }
 export async function rpc(ham, tham) {
@@ -31,5 +33,5 @@ export async function datMatKhau(uid, email, ten, mk) {
     if (!uid) try { return (await goiAuth('admin/create-user', { email, name: ten, password: mk, role: 'user' })).d.user.id } catch (e) { if (!/ALREADY_EXISTS/.test(e.ma)) throw e; // lần trước tạo dở dang: tìm lại đúng email rồi dùng tiếp
       const { d } = await goiAuth('admin/list-users?' + new URLSearchParams({ searchField: 'email', searchValue: email, limit: 20 })); uid = d.users.find(u => u.email.toLowerCase() === email.toLowerCase())?.id; if (!uid) throw e }
     await goiAuth('admin/set-user-password', { userId: uid, newPassword: mk }); return uid;
-  } catch (e) { throw new Error(e.so === 403 || e.so === 401 ? 'KHONG_CO_QUYEN: Tài khoản ASM chưa được đặt làm admin trong mục Auth của Neon, nên chưa tạo được mật khẩu cho người khác.' : e.message) }
+  } catch (e) { throw new Error(e.so === 403 || e.so === 401 ? 'KHONG_CO_QUYEN: Tài khoản ASM chưa được đặt làm admin trong mục Auth của Neon, nên chưa tạo được mật khẩu cho người khác.' : e.so === 429 ? 'CHO_CHUT: Máy chủ đăng nhập đang bận, thử lại sau ít giây.' : e.message) }
 }

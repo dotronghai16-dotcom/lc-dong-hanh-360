@@ -35,7 +35,11 @@ export async function tinhLai(bao = () => {}) {
   i = 0; for (const p of phan) { bao(`Đang so thói quen mua ${++i}/${phan.length}`); await goiPhan('DOI:' + p) }
   i = 0; for (const p of phan) { bao(`Đang xếp nhu cầu của khách ${++i}/${phan.length}`); await goi('f_nhu_cau_tinh', { p_shop: p, p_req: maYC() }) } return { khach };
 }
-// Chỉ đường Neon cho ASM đặt mật khẩu ngay trong app. Supabase phải tạo người dùng ở trang quản trị.
-export const DAT_MK = !!NEON.duLieu;
+// Chỉ đường Neon cho ASM đặt mật khẩu ngay trong app (bản chạy thử giả lập bước này). Supabase phải tạo người dùng ở trang quản trị.
+export const DAT_MK = THU || !!NEON.duLieu;
 export const guiMa = email => nn.guiMa(email).catch(e => { throw dich(e) }), datLai = (email, ma, mk) => nn.datLai(email, ma, mk).catch(e => { throw dich(e) });
-export async function datMatKhau(tk, mk) { let uid; try { uid = await nn.datMatKhau(tk.uid, tk.email, tk.ten, mk) } catch (e) { throw dich(e) } if (!tk.uid) await goi('f_tk_noi', { p_ma: tk.ma_tk, p_uid: uid, p_req: maYC() }) }
+// Đặt trên máy chủ đăng nhập trước, xong mới cất bản ASM xem được, để không bao giờ hiện một mật khẩu chưa có hiệu lực.
+export async function datMatKhau(tk, mk) { let uid = tk.uid; try { uid = nn ? await nn.datMatKhau(tk.uid, tk.email, tk.ten, mk) : uid || crypto.randomUUID() } catch (e) { throw dich(e) } if (!tk.uid) await goi('f_tk_noi', { p_ma: tk.ma_tk, p_uid: uid, p_req: maYC() }); await goi('f_mk_luu', { p_ma: tk.ma_tk, p_mk: mk, p_req: maYC() }) }
+// Người dùng tự đổi. Bước cất cho ASM lỗi thì mật khẩu mới vẫn dùng được, chỉ là ASM chưa thấy.
+export const catMk = mk => goi('f_mk_toi', { p_mk: mk, p_req: maYC() }).catch(e => console.info('chưa cất được cho ASM: ' + e.message));
+export async function doiMatKhau(cu, moi) { if (nn) try { await nn.doiMk(cu, moi) } catch (e) { throw dich(e) } await catMk(moi) }
